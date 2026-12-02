@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mp4-embed-proxy</title>
+<meta name="description" content="Turn a direct video link that downloads into one that plays, in the browser and in chat previews.">
+<meta property="og:title" content="mp4-embed-proxy">
+<meta property="og:description" content="Turn a direct video link that downloads into one that plays, in the browser and in chat previews.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --panel: #ffffff; --text: #171a1f; --muted: #5b6472;
+    --border: #d9dee6; --accent: #2457d6; --accent-text: #ffffff; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0d10; --panel: #151920; --text: #e6e9ee; --muted: #9aa3b0;
+      --border: #2a3140; --accent: #8ab4ff; --accent-text: #0b0d10; --error: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+  main { width: min(100% - 32px, 720px); margin: 0 auto; padding: 48px 0 64px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  h2 { margin: 40px 0 8px; font-size: 18px; }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--muted); margin-bottom: 28px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  label small { font-weight: 400; color: var(--muted); }
+  input { width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+  input[readonly] { font: 13px/1.4 ui-monospace, monospace; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-text); cursor: pointer; }
+  form button { margin-top: 16px; }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; min-width: 0; }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  #results { margin-top: 20px; }
+  #status { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+  #status.error { color: var(--error); }
+  video { display: block; width: 100%; margin-top: 16px; border-radius: 8px; background: #000; }
+  code { font: 13px/1.4 ui-monospace, monospace; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+  li { margin-bottom: 6px; }
+  a { color: var(--accent); }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>mp4-embed-proxy</h1>
+  <p class="lede">Turn a direct video link that downloads into one that plays, in the browser and in chat previews.</p>
+
+  <form class="panel" id="link-form">
+    <label for="source">Video URL</label>
+    <input id="source" type="url" required placeholder="https://example.com/clip.mp4" autocomplete="off">
+    <label for="title">Title <small>(optional, shown in the preview card)</small></label>
+    <input id="title" type="text" maxlength="70" autocomplete="off">
+    <button type="submit">Make links</button>
+  </form>
+
+  <section class="panel" id="results" hidden>
+    <label for="watch-link">Watch link</label>
+    <div class="row">
+      <input id="watch-link" readonly>
+      <button type="button" data-copy="watch-link">Copy</button>
+    </div>
+    <p class="hint">A page with a player and preview tags. Use this in Discord, and as the link people open in a browser.</p>
+
+    <label for="direct-link">Direct link</label>
+    <div class="row">
+      <input id="direct-link" readonly>
+      <button type="button" data-copy="direct-link">Copy</button>
+    </div>
+    <p class="hint">The video file itself, served for inline playback. Try this one in Slack.</p>
+
+    <p id="status" role="status"></p>
+    <video id="preview" controls playsinline preload="metadata" hidden></video>
+  </section>
+
+  <h2>Why a link downloads instead of playing</h2>
+  <p>Some storage hosts answer with <code>Content-Disposition: attachment</code>, which tells browsers to save the file. Chat apps see the same header and fall back to a plain link. Others send a generic type like <code>application/octet-stream</code>, so nothing knows the file is a video.</p>
+
+  <h2>What this does</h2>
+  <ul>
+    <li><code>/v/&lt;host&gt;/&lt;path&gt;</code> streams the original file with <code>Content-Disposition: inline</code>, a video content type and range requests, so seeking works.</li>
+    <li><code>/watch/&lt;host&gt;/&lt;path&gt;</code> is a small page with a player plus the Open Graph and Twitter player tags that chat apps read to build a preview.</li>
+    <li>Nothing is stored. Each request is passed through to the original host, and only hosts on this deployment's allowlist are accepted.</li>
+  </ul>
+
+  <h2>What to expect</h2>
+  <ul>
+    <li><strong>Discord</strong> builds an inline player from either link.</li>
+    <li><strong>Slack</strong> only embeds players from sites it has approved. The watch link gets a preview card that opens the player page, and the direct link plays in the browser instead of downloading.</li>
+    <li>Previews are cached. Discord keeps one for about 30 minutes, so add something like <code>?v=2</code> when retesting.</li>
+  </ul>
+</main>
+
+<script>
+  const ROUTES = { video: "v", watch: "watch" };
+  const PAGE_PARAMS = { title: "title", width: "w", height: "h" };
+  const SOURCE_PROTOCOL = "https:";
+  const COPIED_LABEL_MS = 1500;
+
+  const form = document.getElementById("link-form");
+  const results = document.getElementById("results");
+  const watchLink = document.getElementById("watch-link");
+  const directLink = document.getElementById("direct-link");
+  const statusLine = document.getElementById("status");
+  const preview = document.getElementById("preview");
+
+  function proxyUrl(route, source) {
+    return new URL(`/${route}/${source.host}${source.pathname}${source.search}`, location.origin);
+  }
+
+  function showStatus(message) {
+    statusLine.textContent = message;
+    statusLine.classList.remove("error");
+  }
+
+  function showError(message) {
+    statusLine.textContent = message;
+    statusLine.classList.add("error");
+  }
+
+  function formatDuration(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = String(Math.round(seconds % 60)).padStart(2, "0");
+    return `${minutes}:${rest}`;
+  }
+
+  async function explainFailure(directUrl) {
+    try {
+      const response = await fetch(directUrl, { headers: { Range: "bytes=0-0" } });
+      showError(response.ok ? "The browser could not play this video." : await response.text());
+    } catch {
+      showError("The proxy could not be reached.");
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const source = new URL(document.getElementById("source").value.trim());
+    results.hidden = false;
+    preview.hidden = true;
+
+    if (source.protocol !== SOURCE_PROTOCOL) {
+      watchLink.value = directLink.value = "";
+      showError("Only https video URLs are supported.");
+      return;
+    }
+
+    const direct = proxyUrl(ROUTES.video, source);
+    const watch = proxyUrl(ROUTES.watch, source);
+    const title = document.getElementById("title").value.trim();
+    if (title) watch.searchParams.set(PAGE_PARAMS.title, title);
+
+    directLink.value = direct.href;
+    watchLink.value = watch.href;
+    showStatus("Checking the video…");
+
+    preview.onloadedmetadata = () => {
+      watch.searchParams.set(PAGE_PARAMS.width, preview.videoWidth);
+      watch.searchParams.set(PAGE_PARAMS.height, preview.videoHeight);
+      watchLink.value = watch.href;
+      preview.hidden = false;
+      showStatus(`Plays through the proxy: ${preview.videoWidth} × ${preview.videoHeight}, ${formatDuration(preview.duration)}.`);
+    };
+    preview.onerror = () => explainFailure(direct.href);
+    preview.src = direct.href;
+  });
+
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).value);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy"; }, COPIED_LABEL_MS);
+    });
+  });
+</script>
+</body>
+</html>
