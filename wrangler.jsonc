@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public" },
+  "observability": { "enabled": true },
   "vars": {
     // Comma-separated hosts this proxy may fetch from. A leading dot matches
     // subdomains (".example.com"). "*" allows any host and makes this an open proxy.

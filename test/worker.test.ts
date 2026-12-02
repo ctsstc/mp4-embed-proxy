@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { resolveVideoPage } from "../src/pages.ts";
 import { videoContentType } from "../src/proxy.ts";
 import { matchRoute } from "../src/routes.ts";
+import { isSignedBySlack, pageForSharedLink, videoBlock } from "../src/slack.ts";
 import { isHostAllowed, parseAllowedHosts, resolveSource } from "../src/source.ts";
 
 const ALLOWED = parseAllowedHosts("cdn.example.com, .videos.example.org");
@@ -79,4 +81,45 @@ test("watch page falls back to the file name and a default size", () => {
   assert.ok(result.ok);
   assert.equal(result.page.title, "my clip.mp4");
   assert.deepEqual(result.page.size, { width: 1280, height: 720 });
+});
+
+const PROXY_ORIGIN = "https://proxy.test";
+
+test("a shared proxy link becomes a Slack video block", () => {
+  const page = pageForSharedLink(`${PROXY_ORIGIN}/v/cdn.example.com/a.mp4?sig=abc`, PROXY_ORIGIN, ALLOWED);
+  assert.ok(page);
+  assert.deepEqual(videoBlock(page), {
+    type: "video",
+    title: { type: "plain_text", text: "a.mp4" },
+    title_url: "https://proxy.test/watch/cdn.example.com/a.mp4?sig=abc",
+    video_url: "https://proxy.test/embed/cdn.example.com/a.mp4?sig=abc&autoplay=1",
+    thumbnail_url: "https://proxy.test/poster.jpg",
+    alt_text: "a.mp4",
+    provider_name: "mp4-embed-proxy",
+  });
+});
+
+test("a raw video link on an allowed host is unfurled, other links are not", () => {
+  const page = pageForSharedLink("https://cdn.example.com/clips/a.mp4", PROXY_ORIGIN, ALLOWED);
+  assert.equal(page?.videoUrl, "https://proxy.test/v/cdn.example.com/clips/a.mp4");
+  assert.equal(pageForSharedLink("https://cdn.example.com/a.png", PROXY_ORIGIN, ALLOWED), null);
+  assert.equal(pageForSharedLink("https://evil.net/a.mp4", PROXY_ORIGIN, ALLOWED), null);
+  assert.equal(pageForSharedLink(`${PROXY_ORIGIN}/`, PROXY_ORIGIN, ALLOWED), null);
+});
+
+test("Slack signatures verify only with the right secret, body and a fresh timestamp", async () => {
+  const secret = "test-signing-secret";
+  const body = '{"type":"event_callback"}';
+  const now = 1_800_000_000;
+  const digest = createHmac("sha256", secret).update(`v0:${now}:${body}`).digest("hex");
+  const headers = new Headers({
+    "x-slack-request-timestamp": String(now),
+    "x-slack-signature": `v0=${digest}`,
+  });
+
+  assert.equal(await isSignedBySlack(headers, body, secret, now), true);
+  assert.equal(await isSignedBySlack(headers, body, "other-secret", now), false);
+  assert.equal(await isSignedBySlack(headers, `${body} `, secret, now), false);
+  assert.equal(await isSignedBySlack(headers, body, secret, now + 3600), false);
+  assert.equal(await isSignedBySlack(new Headers(), body, secret, now), false);
 });

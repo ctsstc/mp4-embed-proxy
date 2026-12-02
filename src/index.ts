@@ -2,6 +2,7 @@ import { embedPage, oembedDocument, resolveVideoPage, watchPage } from "./pages.
 import { proxyVideo } from "./proxy.ts";
 import { htmlPage, jsonDocument, plainText } from "./responses.ts";
 import { OEMBED_PATH, ROUTES, matchRoute } from "./routes.ts";
+import { SLACK_EVENTS_PATH, handleSlackEvent, type SlackSecrets } from "./slack.ts";
 import { parseAllowedHosts, resolveSource } from "./source.ts";
 
 const ALLOWED_METHODS = new Set(["GET", "HEAD"]);
@@ -24,13 +25,16 @@ function oembed(requestUrl: URL, allowedHosts: string[]): Response {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
+    const url = new URL(request.url);
+    const allowedHosts = parseAllowedHosts(env.ALLOWED_HOSTS);
+
+    if (url.pathname === SLACK_EVENTS_PATH) {
+      return handleSlackEvent(request, env, allowedHosts, ctx);
+    }
     if (!ALLOWED_METHODS.has(request.method)) {
       return plainText(405, "Only GET and HEAD are supported.");
     }
-
-    const url = new URL(request.url);
-    const allowedHosts = parseAllowedHosts(env.ALLOWED_HOSTS);
     if (url.pathname === OEMBED_PATH) return oembed(url, allowedHosts);
 
     const match = matchRoute(url.pathname);
@@ -48,4 +52,4 @@ export default {
       ? htmlPage(embedPage(result.page), ALLOW_FRAMING)
       : htmlPage(watchPage(result.page));
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env & SlackSecrets>;

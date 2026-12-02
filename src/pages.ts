@@ -6,7 +6,14 @@ export const SITE_NAME = "mp4-embed-proxy";
 const FALLBACK_TITLE = "Video";
 const THEME_COLOR = "#0b0d10";
 
-const PAGE_PARAMS = { title: "title", poster: "poster", width: "w", height: "h" } as const;
+const PAGE_PARAMS = {
+  title: "title",
+  poster: "poster",
+  width: "w",
+  height: "h",
+  autoplay: "autoplay",
+} as const;
+const AUTOPLAY_ON = "1";
 const POSTER_PROTOCOL = "https:";
 const DEFAULT_POSTER = { path: "/poster.jpg", width: 1280, height: 720 };
 const DEFAULT_SIZE: Size = { width: 1280, height: 720 };
@@ -32,6 +39,7 @@ export interface VideoPage {
   sourceUrl: string;
   poster: Poster;
   size: Size;
+  autoplay: boolean;
 }
 
 export type VideoPageResult = { ok: true; page: VideoPage } | Rejection;
@@ -101,8 +109,15 @@ export function resolveVideoPage(
         size: { width: DEFAULT_POSTER.width, height: DEFAULT_POSTER.height },
       },
       size: readSize(params) ?? DEFAULT_SIZE,
+      autoplay: params.get(PAGE_PARAMS.autoplay) === AUTOPLAY_ON,
     },
   };
+}
+
+export function autoplayUrl(pageUrl: string): string {
+  const url = new URL(pageUrl);
+  url.searchParams.set(PAGE_PARAMS.autoplay, AUTOPLAY_ON);
+  return url.href;
 }
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -157,7 +172,8 @@ function previewTags(page: VideoPage): string {
 }
 
 function videoElement(page: VideoPage): string {
-  return `<video controls playsinline preload="metadata" poster="${escapeHtml(page.poster.url)}">
+  const autoplay = page.autoplay ? " autoplay" : "";
+  return `<video controls playsinline${autoplay} preload="metadata" poster="${escapeHtml(page.poster.url)}">
 <source src="${escapeHtml(page.videoUrl)}" type="${escapeHtml(page.videoType)}">
 </video>`;
 }
