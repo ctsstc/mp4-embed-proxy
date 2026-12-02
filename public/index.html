@@ -66,14 +66,14 @@
       <input id="watch-link" readonly>
       <button type="button" data-copy="watch-link">Copy</button>
     </div>
-    <p class="hint">A page with a player and preview tags. Use this in Discord, and as the link people open in a browser.</p>
+    <p class="hint">A page with a player and preview tags. Use this in Discord and Slack, and as the link people open in a browser.</p>
 
     <label for="direct-link">Direct link</label>
     <div class="row">
       <input id="direct-link" readonly>
       <button type="button" data-copy="direct-link">Copy</button>
     </div>
-    <p class="hint">The video file itself, served for inline playback. Try this one in Slack.</p>
+    <p class="hint">The video file itself, served for inline playback.</p>
 
     <p id="status" role="status"></p>
     <video id="preview" controls playsinline preload="metadata" hidden></video>
@@ -92,7 +92,7 @@
   <h2>What to expect</h2>
   <ul>
     <li><strong>Discord</strong> builds an inline player from either link.</li>
-    <li><strong>Slack</strong> only embeds players from sites it has approved. The watch link gets a preview card that opens the player page, and the direct link plays in the browser instead of downloading.</li>
+    <li><strong>Slack</strong> only embeds players from sites it has approved, and shows nothing for a bare video link. Both links play in the browser instead of downloading. For a player inside Slack, a workspace installs the small Slack app described in the <a href="https://github.com/ctsstc/mp4-embed-proxy#slack-inline-player">README</a>.</li>
     <li>Previews are cached. Discord keeps one for about 30 minutes, so add something like <code>?v=2</code> when retesting.</li>
   </ul>
 </main>

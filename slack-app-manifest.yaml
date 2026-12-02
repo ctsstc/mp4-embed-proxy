@@ -1,0 +1,26 @@
+display_information:
+  name: MP4 Embed
+  description: Plays proxied video links inline.
+features:
+  bot_user:
+    display_name: mp4-embed
+    always_online: false
+  unfurl_domains:
+    # Your Worker's domain. Required: the video player is served from it.
+    - mp4-embed-proxy.codermeister.workers.dev
+    # Optional: hosts from ALLOWED_HOSTS, so raw video links get a player too.
+    - z-ai-bj.oss-cn-beijing.aliyuncs.com
+oauth_config:
+  scopes:
+    bot:
+      - links:read
+      - links:write
+      - links.embed:write
+settings:
+  event_subscriptions:
+    request_url: https://mp4-embed-proxy.codermeister.workers.dev/slack/events
+    bot_events:
+      - link_shared
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

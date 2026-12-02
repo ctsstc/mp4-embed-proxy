@@ -31,6 +31,7 @@ The source URL goes in the path, without the `https://`:
 | `/watch/<host>/<path>` | A page with a player, plus the Open Graph and Twitter player tags chat apps read to build a preview. |
 | `/embed/<host>/<path>` | A bare player that may be framed, used by the Twitter player and oEmbed tags. |
 | `/oembed?url=<watch link>` | The oEmbed document for a watch link. |
+| `/slack/events` | Optional. Receives Slack's link events and answers with a video player. See [Slack inline player](#slack-inline-player). |
 
 So `https://cdn.example.com/clips/demo.mp4` becomes `https://<your-worker>/watch/cdn.example.com/clips/demo.mp4`.
 
@@ -48,8 +49,28 @@ The watch page takes a few optional parameters of its own, which are removed bef
 
 **Discord** plays a direct video link inline, and also builds a player from a page that has `og:type` of `video.other`, an `og:video` pointing at the file, and an `og:image` ([Discord's link preview docs](https://docs.discord.com/developers/link-previews/overview)). Both links should play there. Discord has 10 seconds to fetch the page and measure the video, so a very large or slow file can fall back to a plain card. It caches previews for about 30 minutes: add `?v=2` to retest.
 
+**Slack** is stricter. On its own it only embeds players from sites it has approved, and it shows nothing at all for a bare video link. Links from this proxy play in the browser instead of downloading, but an inline player in Slack needs the small Slack app described next.
+
+## Slack inline player
+
+Slack lets an app answer link previews for domains it registers, and the answer can be a [video block](https://docs.slack.dev/reference/block-kit/blocks/video-block) that plays in the message. The Worker handles this at `/slack/events`. It stays off until both secrets below are set.
+
+1. Edit `slack-app-manifest.yaml` so the two Worker URLs match your deployment. List up to four of your `ALLOWED_HOSTS` under `unfurl_domains` if you want raw video links on those hosts to get a player too.
+2. Go to <https://api.slack.com/apps>, choose **Create New App**, then **From a manifest**, and paste the file.
+3. Install the app to your workspace. Some workspaces need an admin to approve it.
+4. Give the Worker the app's credentials:
+
+   ```sh
+   pnpm exec wrangler secret put SLACK_SIGNING_SECRET   # Basic Information, Signing Secret
+   pnpm exec wrangler secret put SLACK_BOT_TOKEN        # OAuth & Permissions, Bot User OAuth Token
+   ```
+
+5. Paste a `/watch/` or `/v/` link (or a raw link on a registered host) into Slack.
+
+The app asks for three scopes: `links:read`, `links:write` and `links.embed:write`. It never reads messages. Slack only tells it which matching links were posted.
+
 > [!NOTE]
-> **Slack** only embeds players from sites it has approved, and that list is not open to new entries. The watch link gets a preview card (title and poster) that opens the player page, and either link now plays in the browser instead of downloading. Whether Slack shows an inline player for the direct `/v/` link has not been confirmed. For a guaranteed inline player in Slack, upload the file to Slack.
+> Changing `unfurl_domains` later means reinstalling the app. If no player shows up, `pnpm exec wrangler tail` prints the error Slack returned.
 
 ## Deploy
 
