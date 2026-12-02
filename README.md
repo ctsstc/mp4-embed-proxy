@@ -47,7 +47,7 @@ The watch page takes a few optional parameters of its own, which are removed bef
 
 ## Chat apps
 
-**Discord** plays a direct video link inline, and also builds a player from a page that has `og:type` of `video.other`, an `og:video` pointing at the file, and an `og:image` ([Discord's link preview docs](https://docs.discord.com/developers/link-previews/overview)). Both links should play there. Discord has 10 seconds to fetch the page and measure the video, so a very large or slow file can fall back to a plain card. It caches previews for about 30 minutes: add `?v=2` to retest.
+**Discord** plays a direct video link inline, and also builds a player from a page that has `og:type` of `video.other`, an `og:video` pointing at the file, and an `og:image` ([Discord's link preview docs](https://docs.discord.com/developers/link-previews/overview)). The watch link is confirmed to play there, after a short wait the first time while Discord fetches the page and measures the video. Discord has 10 seconds to fetch the page and measure the video, so a very large or slow file can fall back to a plain card. It caches previews for about 30 minutes: add `?v=2` to retest.
 
 **Slack** is stricter. On its own it only embeds players from sites it has approved, and it shows nothing at all for a bare video link. Links from this proxy play in the browser instead of downloading, but an inline player in Slack needs the small Slack app described next.
 
