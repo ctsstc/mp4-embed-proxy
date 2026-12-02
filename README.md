@@ -2,6 +2,8 @@
 
 A small Cloudflare Worker that turns a direct video link that downloads into one that plays, in the browser and in chat previews.
 
+Live instance: <https://mp4-embed-proxy.codermeister.workers.dev> (it only accepts the example bucket listed under [Deploy](#deploy)).
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ctsstc/mp4-embed-proxy)
 
 ## The problem
